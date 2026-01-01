@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pmbot live</title>
+<meta name="description" content="An AI that forecasts Polymarket questions and paper-trades on them. No real money. Paper balance $827.07 (-17.29%) · 31 paper bets · 270 forecasts · 154 scored.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="pmbot: an AI forecasting Polymarket, live">
+<meta property="og:description" content="An AI that forecasts Polymarket questions and paper-trades on them. No real money. Paper balance $827.07 (-17.29%) · 31 paper bets · 270 forecasts · 154 scored.">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#257de0">
+<link rel="icon" href="icon.png">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface: #ffffff; --border: #e4e4e0; --grid: #ececea;
+  --text: #191919; --text-2: #666666; --series: #257de0; --series-fill: rgba(37,125,224,.10);
+  --good: #0aac23; --good-text: #006c10; --warn: #fbb315; --warn-text: #8a5a00;
+  --bad: #dc3c3d; --bad-text: #b42324; --chip: #f0f0ed;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --border: #2c2c2c; --grid: #262626;
+    --text: #efefef; --text-2: #9c9c9c; --series: #338ced; --series-fill: rgba(51,140,237,.14);
+    --good-text: #3ccf55; --warn-text: #fbb315; --bad-text: #f07070; --chip: #242424;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111111; --surface: #191919; --border: #2c2c2c; --grid: #262626;
+  --text: #efefef; --text-2: #9c9c9c; --series: #338ced; --series-fill: rgba(51,140,237,.14);
+  --good-text: #3ccf55; --warn-text: #fbb315; --bad-text: #f07070; --chip: #242424;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 6px; }
+h1 { font-size: 24px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 16px; margin: 0 0 10px; font-weight: 650; }
+.lede { color: var(--text-2); margin: 0 0 20px; max-width: 720px; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--text-2); }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); margin-left: auto; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); flex: none; }
+.live.on .dot { background: var(--good); box-shadow: 0 0 0 0 rgba(10,172,35,.5); animation: pulse 2s infinite; }
+.live.stale .dot { background: var(--warn); }
+@keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(10,172,35,0); } 100% { box-shadow: 0 0 0 0 rgba(10,172,35,0); } }
+@media (prefers-reduced-motion: reduce) { .live.on .dot { animation: none; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.tile { padding: 12px 14px; }
+.tile .label { color: var(--text-2); font-size: 12px; }
+.tile .value { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .note { color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.card { padding: 16px; margin-bottom: 16px; overflow: hidden; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; font-size: 14px; color: var(--text-2); }
+.steps li b { display: block; color: var(--text); margin-bottom: 2px; }
+.steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--chip); color: var(--text); font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr 1fr; } }
+.pos { color: var(--good-text); } .neg { color: var(--bad-text); } .muted { color: var(--text-2); }
+.sub { color: var(--text-2); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+a { color: var(--series); text-decoration: none; } a:hover { text-decoration: underline; }
+.empty { color: var(--text-2); padding: 6px 0; }
+.chart-wrap { position: relative; }
+svg text { fill: var(--text-2); font-size: 11px; font-family: inherit; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { position: relative; height: 6px; border-radius: 3px; background: var(--grid); margin-top: 6px; min-width: 120px; }
+.bar i { position: absolute; top: -3px; width: 3px; height: 12px; border-radius: 2px; }
+.bar i.f { background: var(--series); } .bar i.m { background: var(--text-2); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.legend .lf::before { background: var(--series); } .legend .lm::before { background: var(--text-2); }
+.list .row { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.list .row:last-child { border-bottom: none; }
+.list .top { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+.list .top b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.list .meta { color: var(--text-2); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.cols > .card { margin-bottom: 0; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .wrap { padding: 16px 16px 40px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile .value { font-size: 20px; }
+  .card { padding: 12px; }
+  .live { margin-left: 0; width: 100%; }
+}
+.chart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
+.chart-head h2 { margin: 0; }
+.ranges { display: inline-flex; gap: 2px; margin-left: auto; background: var(--chip); border-radius: 8px; padding: 2px; }
+.ranges button { font: inherit; font-size: 12px; font-weight: 600; color: var(--text-2); background: transparent; border: 0; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.ranges button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.ranges[hidden] { display: none; }
+footer { color: var(--text-2); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>pmbot</h1>
+    <span class="chip">Paper trading · no real money</span>
+    <span class="live" id="live"><span class="dot"></span><span id="updated">Updates every 15 minutes</span></span>
+  </header>
+  <p class="lede">An AI research bot for <a href="https://polymarket.com" target="_blank" rel="noopener">Polymarket</a>, the prediction market.
+    Claude reads each question and makes its own probability forecast <b>without seeing the market price</b>, then the bot places
+    pretend bets wherever it thinks the price is wrong. This page updates itself from the bot every 15 minutes.</p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <div class="chart-head"><h2>Paper balance over time</h2><span class="sub" id="range-chg"></span><div class="ranges" id="ranges" role="group" aria-label="Time range" hidden></div></div>
+    <div class="chart-wrap" id="chart"></div>
+  </div>
+
+  <div class="card">
+    <h2>Latest forecasts vs the market</h2>
+    <div class="legend"><span class="lf">Claude's forecast</span><span class="lm">Market price when it forecast</span></div>
+    <div class="list" id="forecasts"></div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2 id="open-title">Open paper bets</h2>
+      <div class="list" id="open"></div>
+    </div>
+    <div class="card">
+      <h2 id="closed-title">Settled paper bets</h2>
+      <div class="list" id="closed"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How it's scored</h2>
+    <div id="scores"></div>
+  </div>
+
+  <div class="card">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><b>Watch</b>About 100 of Polymarket's busiest markets, with the full order book logged every 2 minutes.</li>
+      <li><b>Forecast blind</b>Three times a day Claude researches a few questions on the web and gives a probability, never shown the price.</li>
+      <li><b>Paper trade</b>It "buys" when its forecast, mixed with the price, beats the best ask by 3+ points, filled against the real logged order book with fees.</li>
+      <li><b>Keep score</b>When markets resolve, forecasts get a Brier score next to the market's own, and bets pay out $1 or $0 a share.</li>
+    </ol>
+  </div>
+
+  <footer id="footer"></footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const REFRESH_MS = 3 * 60 * 1000;
+let DATA = null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const TZ = "America/New_York";  // times shown in US Eastern
+const usd = (v, sign) => v == null ? "–" : (sign && v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (v, d = 1, sign = true) => v == null ? "–" : (sign && v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(d) + "%";
+const prob = (v) => v == null ? "–" : (v * 100 < 1 && v > 0 ? "<1" : v * 100 > 99 && v < 1 ? ">99" : (v * 100).toFixed(0)) + "%";
+const cents = (v) => v == null ? "–" : (v * 100).toFixed(1) + "¢";
+const bri = (v) => v == null ? "–" : v > 0 && v < 1e-4 ? "<0.0001" : v.toFixed(4);
+const cls = (v) => v > 0.005 ? "pos" : v < -0.005 ? "neg" : "";
+const when = (iso) => { if (!iso) return "–"; const d = new Date(iso);
+  return d.toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: TZ}) + ", " + d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit", timeZone: TZ}); };
+// a bare date (YYYY-MM-DD) is that calendar day, wherever the viewer is
+const day = (iso) => iso ? new Date(iso.length === 10 ? iso + "T12:00:00Z" : iso).toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: TZ}) : "–";
+const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 48 * 60 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+const qlink = (r) => r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.question)}</a>` : esc(r.question || "(unknown market)");
+const PASSED = {no_edge: "too close to the market price", paused: "paused after a losing streak", no_price: "no price recorded",
+  at_cap: "risk limits reached", below_min_size: "below the market's minimum order", holds_other_side: "already held the other side",
+  pruned_depth: "order book no longer stored", no_book: "no order book logged", already_resolved: "market had already ended",
+  reforecast_not_held: "re-forecast of a bet no longer held", leaked: "the forecast named a prediction market", in_play: "made after the game had started"};
+
+async function load() {
+  try {
+    const r = await fetch("summary.json?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    DATA = await r.json();
+    render();
+  } catch (e) {
+    if (!DATA) $("updated").textContent = "Couldn't load the numbers. Try again in a minute.";
+  }
+}
+
+function renderLive() {
+  $("live").className = "live on";
+}
+
+function render() {
+  const d = DATA, p = d.portfolio, sc = d.scores, t = d.totals || {};
+  renderLive();
+  renderTiles(p, sc, t);
+  renderChart(p);
+  renderForecasts(d.forecasts || []);
+  renderOpen(p);
+  renderClosed(p);
+  renderScores(sc, p);
+  $("footer").innerHTML = `Tracking since ${esc(day(t.since))} · ${Number(t.book_snapshots || 0).toLocaleString()} order books logged · ${Number(t.resolutions || 0).toLocaleString()} markets resolved. Times are US Eastern.
+    Paper trading only: no wallet, no real orders, no real money. Not financial advice.`;
+}
+
+const tile = (label, value, note, vc = "") => `<div class="tile"><div class="label">${label}</div><div class="value ${vc}">${value}</div><div class="note">${note || "&nbsp;"}</div></div>`;
+
+function renderTiles(p, sc, t) {
+  const out = [];
+  if (p) {
+    out.push(tile("Paper balance", usd(p.equity), `started with ${usd(p.start)} pretend dollars`));
+    out.push(tile("Profit / loss", usd(p.pnl, true), pct(p["return"], 2) + " so far", cls(p.pnl)));
+    const settled = p.settled_trades ? `${p.won} of ${p.settled_trades} settled bets won` : p.trades ? "none settled yet" : "waiting for a big enough edge";
+    out.push(tile("Paper bets", String(p.trades), settled));
+  }
+  out.push(tile("Forecasts made", Number(t.forecasts || 0).toLocaleString(), sc && sc.pending ? `${sc.pending} waiting on a result` : "&nbsp;"));
+  if (sc && sc.resolved) {
+    // the pre-registered main metric decides; under its sample size it's too early
+    const m = sc.main;
+    const beat = !m || m.forecasts < m.min_settled ? "too few to judge yet"
+      : m.verdict === "beats the market" ? "beating the market so far"
+      : m.verdict === "worse than the market" ? "behind the market so far" : "no clear edge either way yet";
+    out.push(tile("Scored", String(sc.resolved), beat));
+  } else {
+    out.push(tile("Scored", "0", "first results land as markets resolve"));
+  }
+  out.push(tile("Markets watched", Number(t.markets_tracked || 0).toLocaleString(), "order books every 2 min"));
+  $("tiles").innerHTML = out.join("");
+}
+
+function niceTicks(lo, hi, n) {
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => span / s <= n) || 10 * mag;
+  const out = [];
+  for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.5; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+// Range buttons above the equity chart. A range shows only once the history is longer.
+const RANGES = [["1D", 86400, "today"], ["1W", 7 * 86400, "this week"], ["1M", 30 * 86400, "this month"], ["All", 0, "since the first bet"]];
+let RANGE = "All";
+try { RANGE = localStorage.getItem("pmbot.range") || "All"; } catch (e) {}
+let CHART_P = null;
+function rangeOf(all) {
+  const last = all[all.length - 1][0], span = last - all[0][0];
+  const avail = RANGES.filter(([, s]) => !s || span > s);
+  const r = avail.find(([k]) => k === RANGE) || RANGES[RANGES.length - 1];
+  const el = $("ranges");
+  el.hidden = avail.length < 2;
+  el.innerHTML = avail.map(([k]) => `<button type="button" data-r="${k}" aria-pressed="${k === r[0]}">${k}</button>`).join("");
+  const pts = r[1] ? all.filter((q) => q[0] >= last - r[1]) : all;
+  return {pts: pts.length >= 2 ? pts : all.slice(-2), key: r[0], label: r[2]};
+}
+$("ranges").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-r]");
+  if (!b) return;
+  RANGE = b.dataset.r;
+  try { localStorage.setItem("pmbot.range", RANGE); } catch (x) {}
+  renderChart(CHART_P);
+});
+
+function renderChart(p) {
+  CHART_P = p;
+  const el = $("chart");
+  const hist = p && p.history || [];
+  if (hist.length < 2) {
+    $("ranges").hidden = true; $("range-chg").textContent = "";
+    el.innerHTML = `<div class="empty">${p && p.trades ? "Not enough history to draw yet." : "Flat at the starting balance: no paper bets yet. The line starts with the first one."}</div>`;
+    return;
+  }
+  const {pts, key, label} = rangeOf(hist);
+  const chg = pts[pts.length - 1][1] - pts[0][1];
+  $("range-chg").innerHTML = `<span class="${cls(chg)}">${esc(usd(chg, true))}</span> ${esc(label)}`;
+  const withStart = key === "All" ? [p.start] : [];
+  const W = Math.max(300, el.clientWidth || 800), H = W < 500 ? 200 : 260;
+  const m = {l: 60, r: 12, t: 12, b: 26};
+  const xs = pts.map((q) => q[0] * 1000), ys = pts.map((q) => q[1]);
+  const x0 = xs[0], x1 = xs[xs.length - 1];
+  let y0 = Math.min(...ys, ...withStart), y1 = Math.max(...ys, ...withStart);
+  const pad = Math.max((y1 - y0) * 0.15, p.start * 0.002, 1);
+  y0 -= pad; y1 += pad;
+  const ty = niceTicks(y0, y1, 4);
+  y0 = Math.min(y0, ty[0]); y1 = Math.max(y1, ty[ty.length - 1]);
+  const X = (v) => m.l + (v - x0) / Math.max(1, x1 - x0) * (W - m.l - m.r);
+  const Y = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const line = xs.map((x, i) => (i ? "L" : "M") + X(x).toFixed(1) + "," + Y(ys[i]).toFixed(1)).join("");
+  const area = line + `L${X(x1).toFixed(1)},${Y(y0).toFixed(1)}L${X(x0).toFixed(1)},${Y(y0).toFixed(1)}Z`;
+  const grid = ty.map((v) => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">$${v.toLocaleString(undefined, {maximumFractionDigits: 2})}</text>`).join("");
+  const nX = Math.max(2, Math.min(6, Math.floor((W - m.l - m.r) / 110)));
+  const span = x1 - x0;
+  let xl = "";
+  for (let i = 0; i <= nX; i++) {
+    const v = x0 + span * i / nX, dd = new Date(v);
+    const lab = span < 2 * 86400e3 ? dd.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit", timeZone: TZ}) : dd.toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: TZ});
+    xl += `<text x="${X(v)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === nX ? "end" : "middle"}">${esc(lab)}</text>`;
+  }
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Paper balance over time">${grid}
+    ${p.start < y0 || p.start > y1 ? "" : `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(p.start)}" y2="${Y(p.start)}" stroke="var(--text-2)" stroke-dasharray="4 4"/>
+    <text x="${m.l + 6}" y="${Y(p.start) - 6}">start ${esc(usd(p.start))}</text>`}
+    <path d="${area}" fill="var(--series-fill)"/><path d="${line}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round"/>
+    <line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-2)" visibility="hidden"/>
+    <circle id="xp" r="4.5" fill="var(--series)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+    <circle cx="${X(x1)}" cy="${Y(ys[ys.length - 1])}" r="4.5" fill="var(--series)" stroke="var(--surface)" stroke-width="2"/>
+    ${xl}<rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" id="hit"/></svg>`;
+  const svg = el.querySelector("svg"), tip = $("tip"), xh = svg.querySelector("#xh"), xp = svg.querySelector("#xp");
+  const move = (cx) => {
+    const r = svg.getBoundingClientRect(), tt = x0 + (cx - r.left - m.l) / (W - m.l - m.r) * span;
+    let i = 0, best = Infinity;
+    xs.forEach((x, j) => { const dd = Math.abs(x - tt); if (dd < best) { best = dd; i = j; } });
+    xh.setAttribute("x1", X(xs[i])); xh.setAttribute("x2", X(xs[i])); xh.setAttribute("visibility", "visible");
+    xp.setAttribute("cx", X(xs[i])); xp.setAttribute("cy", Y(ys[i])); xp.setAttribute("visibility", "visible");
+    const pnl = ys[i] - p.start;
+    tip.innerHTML = `<div class="muted">${esc(when(new Date(xs[i]).toISOString()))}</div><b>${esc(usd(ys[i]))}</b> <span class="${cls(pnl)}">${esc(usd(pnl, true))}</span>`;
+    tip.style.display = "block";
+    const tx = r.left + window.scrollX + X(xs[i]) + 12;
+    tip.style.left = Math.min(tx, window.scrollX + document.documentElement.clientWidth - tip.offsetWidth - 8) + "px";
+    tip.style.top = (r.top + window.scrollY + Y(ys[i]) - 44) + "px";
+  };
+  const hide = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); xp.setAttribute("visibility", "hidden"); };
+  const hit = svg.querySelector("#hit");
+  hit.addEventListener("mousemove", (e) => move(e.clientX));
+  hit.addEventListener("mouseleave", hide);
+  hit.addEventListener("touchmove", (e) => { move(e.touches[0].clientX); }, {passive: true});
+  hit.addEventListener("touchend", hide);
+}
+
+function renderForecasts(rows) {
+  if (!rows.length) { $("forecasts").innerHTML = `<div class="empty">No forecasts yet.</div>`; return; }
+  $("forecasts").innerHTML = rows.map((r) => {
+    const diff = r.market == null ? null : r.prob - r.market;
+    const res = r.result ? (r.result === r.outcome ? `<span class="pos">resolved ${esc(r.result)} ✓</span>` : `<span class="neg">resolved ${esc(r.result)} ✗</span>`) : "open";
+    const bar = r.market == null ? "" : `<div class="bar" title="forecast ${prob(r.prob)}, market ${prob(r.market)}"><i class="m" style="left:calc(${(r.market * 100).toFixed(1)}% - 1.5px)"></i><i class="f" style="left:calc(${(r.prob * 100).toFixed(1)}% - 1.5px)"></i></div>`;
+    return `<div class="row"><div class="top"><span>${qlink(r)}</span><b>${esc(r.outcome)} ${prob(r.prob)}</b></div>
+      <div class="meta">${esc(day(r.date))} · market said ${prob(r.market)}${diff != null && Math.abs(diff) >= 0.005 ? ` (${diff > 0 ? "+" : "−"}${Math.abs(diff * 100).toFixed(0)} pts)` : ""} · ${res}</div>${bar}</div>`;
+  }).join("");
+}
+
+function whyNoBets(p) {
+  if (!p) return "No forecasts yet.";
+  const sk = Object.entries(p.passed || {}).sort((a, b) => b[1] - a[1]);
+  const n = sk.reduce((s, [, v]) => s + v, 0);
+  if (!n) return p.trades ? "All paper bets have settled." : "No forecasts to bet on yet.";
+  let s = `${p.trades ? "None open right now." : "No paper bets yet."} ${n} forecast${n === 1 ? " was" : "s were"} passed on: ` + sk.map(([k, v]) => `${v} ${PASSED[k] || k.replace(/_/g, " ")}`).join(", ") + ".";
+  if ((p.passed || {}).no_edge) s += ` It only bets when it disagrees with the price by enough to cover the spread and fees, and while its track record is short it leans heavily on the market price.`;
+  return s;
+}
+
+function renderOpen(p) {
+  const rows = p ? p.open : [];
+  $("open-title").textContent = `Open paper bets (${rows.length})`;
+  if (!rows.length) { $("open").innerHTML = `<div class="empty">${esc(whyNoBets(p))}</div>`; return; }
+  $("open").innerHTML = rows.map((r) => `<div class="row"><div class="top"><span>${qlink(r)}</span><b class="${cls(r.pnl)}">${usd(r.pnl, true)}</b></div>
+    <div class="meta">Bought ${esc(r.outcome)} at ${cents(r.avg_price)} · now ${cents(r.mark)} · staked ${usd(r.cost)} · ends ${esc(day(r.end_date))}</div></div>`).join("");
+}
+
+function renderClosed(p) {
+  const rows = p ? p.closed : [];
+  $("closed-title").textContent = `Settled paper bets (${p ? p.settled_trades : 0})`;
+  if (!rows.length) { $("closed").innerHTML = `<div class="empty">${p && p.trades ? "None settled yet; results arrive as markets resolve." : "Nothing to settle yet."}</div>`; return; }
+  $("closed").innerHTML = rows.map((r) => `<div class="row"><div class="top"><span>${qlink(r)}</span><b class="${cls(r.pnl)}">${usd(r.pnl, true)}</b></div>
+    <div class="meta">${closedText(r)} · staked ${usd(r.cost)} · ${esc(day(r.settled))}</div></div>`).join("") + recheckText(p);
+}
+
+function closedText(r) {
+  if (!r.sold) return `${r.result === r.outcome ? "Won" : "Lost"}: bought ${esc(r.outcome)} at ${cents(r.avg_price)}, result ${esc(r.result)}`;
+  let t = `Sold early: bought ${esc(r.outcome)} at ${cents(r.avg_price)}, sold at ${cents(r.exit_price)}`;
+  if (r.result != null && r.hold_payout != null) t += `; result ${esc(r.result)}, holding would have paid ${usd(r.hold_payout)}`;
+  return t;
+}
+
+// bets re-forecast after a big price move: sold when the new forecast said the price was too high
+function recheckText(p) {
+  const c = p && p.rechecks;
+  if (!c) return "";
+  let t = `When a bet's price moves a lot, Claude forecasts it again without seeing the price, then sells if the new forecast says the bet is now overpriced and holds otherwise. So far: ${c.count} re-check${c.count === 1 ? "" : "s"}, ${c.sold + c.part_sold} sold, ${c.held} held.`;
+  if (c.exits_settled) t += ` Selling beat holding on ${c.exits_right} of ${c.exits_settled} settled sales (${usd(c.exit_gain, true)} vs holding).`;
+  if (c.graded) t += ` The new forecast was closer to the result ${c.better} of ${c.graded} times.`;
+  return `<p class="sub" style="margin-top:12px">${t}</p>`;
+}
+
+function renderScores(sc, p) {
+  let h = `<p class="sub">The <b>Brier score</b> measures how close a probability was to what happened: 0 is perfect, 0.25 is a coin flip on a yes/no question. Each forecast is compared with the market price at the same moment.</p>`;
+  if (sc && sc.resolved) {
+    h += `<table><thead><tr><th></th><th class="num">Brier (lower is better)</th></tr></thead><tbody>
+      <tr><td>Claude's forecasts</td><td class="num">${bri(sc.brier)}</td></tr>
+      <tr><td>Market price</td><td class="num">${bri(sc.brier_market)}</td></tr></tbody></table>`;
+    h += `<p class="sub">${sc.resolved} forecast${sc.resolved === 1 ? "" : "s"} scored so far${sc.resolved < 10 ? ", far too few to say whether it beats the market. Ask again in a few weeks." : "."}</p>`;
+  } else {
+    h += `<p class="sub">No forecast has resolved yet.</p>`;
+  }
+  if (sc && sc.next_due && sc.next_due.length) {
+    h += `<h2 style="margin-top:14px">Results coming up</h2><div class="list">${sc.next_due.map((x) => `<div class="row"><div class="top"><span>${esc(x.question)}</span><b>${esc(day(x.end_date))}</b></div></div>`).join("")}</div>`;
+  }
+  if (p && p.dial) {
+    h += `<p class="sub" style="margin-top:12px">Until it has a track record, bets use a mix that's ${pct(p.dial.weight, 0, false)} Claude and ${pct(1 - p.dial.weight, 0, false)} market price. That shifts toward whichever has been more accurate as results come in${p.dial.paused ? ", and new bets are paused right now after a poor run" : ""}.</p>`;
+  }
+  $("scores").innerHTML = h;
+}
+
+let rt;
+window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => DATA && render(), 150); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
